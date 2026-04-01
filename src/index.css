@@ -1,0 +1,49 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-base: #121a30;
+  --color-bg-surface: #1C2546;
+  --color-bg-elevated: #243052;
+  --color-bg-overlay: #2c3a60;
+  --color-border-subtle: #263254;
+  --color-border-strong: #344170;
+  --color-text-primary: #e2e8f0;
+  --color-text-secondary: #9ba8c2;
+  --color-text-tertiary: #5e6d8a;
+  --color-accent: #7984D8;
+  --color-accent-hover: #34B0D2;
+  --color-accent-muted: oklch(from #7984D8 l c h / 0.15);
+}
+
+[data-theme="light"] {
+  --color-bg-base: #f5f6fa;
+  --color-bg-surface: #ffffff;
+  --color-bg-elevated: #eef0f6;
+  --color-bg-overlay: #e2e5ef;
+  --color-border-subtle: #d8dce8;
+  --color-border-strong: #bcc2d4;
+  --color-text-primary: #1c2546;
+  --color-text-secondary: #4a5578;
+  --color-text-tertiary: #8892ab;
+  --color-accent: #6570c7;
+  --color-accent-hover: #2a9bbe;
+  --color-accent-muted: oklch(from #6570c7 l c h / 0.12);
+}
+
+body {
+  font-family: 'Geist Sans', sans-serif;
+  background: var(--color-bg-base);
+  color: var(--color-text-primary);
+  margin: 0;
+  overflow: hidden;
+  color-scheme: dark;
+}
+
+[data-theme="light"] body {
+  color-scheme: light;
+}
+
+[data-theme="light"] select option {
+  background: #ffffff;
+  color: #1c2546;
+}

@@ -1,0 +1,128 @@
+/**
+ * Industry presets — each defines pipeline stages and custom field definitions
+ * that get seeded on first launch when the user picks a workflow.
+ */
+
+export const PRESETS = [
+  {
+    id: 'webdev',
+    label: 'Web Development',
+    description: 'Track client outreach with site audit fields like platform, mobile, SSL, and speed score.',
+    icon: 'Globe',
+    stages: [
+      { key: 'new',         label: 'New',         color: '#64748b', is_terminal: false },
+      { key: 'researched',  label: 'Researched',  color: '#3b82f6', is_terminal: false },
+      { key: 'contacted',   label: 'Contacted',   color: '#06b6d4', is_terminal: false },
+      { key: 'followed_up', label: 'Followed Up', color: '#84cc16', is_terminal: false },
+      { key: 'responded',   label: 'Responded',   color: '#a855f7', is_terminal: false },
+      { key: 'won',         label: 'Won',         color: '#22c55e', is_terminal: true },
+      { key: 'lost',        label: 'Lost',        color: '#ef4444', is_terminal: true },
+    ],
+    fields: [
+      { name: 'Platform', field_key: 'site_platform', field_type: 'select', options: ['WordPress', 'Wix', 'Squarespace', 'GoDaddy', 'Shopify', 'Custom', 'None', 'Other'] },
+      { name: 'Mobile Friendly', field_key: 'site_mobile_friendly', field_type: 'checkbox' },
+      { name: 'SSL', field_key: 'site_has_ssl', field_type: 'checkbox' },
+      { name: 'Speed Score', field_key: 'site_speed_score', field_type: 'number' },
+      { name: 'Site Notes', field_key: 'site_notes', field_type: 'textarea' },
+    ],
+  },
+  {
+    id: 'sales',
+    label: 'Sales / CRM',
+    description: 'Manage your sales pipeline with deal values, company info, and lead sources.',
+    icon: 'Briefcase',
+    stages: [
+      { key: 'new_lead',    label: 'New Lead',    color: '#64748b', is_terminal: false },
+      { key: 'qualified',   label: 'Qualified',   color: '#3b82f6', is_terminal: false },
+      { key: 'proposal',    label: 'Proposal',    color: '#06b6d4', is_terminal: false },
+      { key: 'negotiation', label: 'Negotiation', color: '#f59e0b', is_terminal: false },
+      { key: 'closed_won',  label: 'Closed Won',  color: '#22c55e', is_terminal: true },
+      { key: 'closed_lost', label: 'Closed Lost', color: '#ef4444', is_terminal: true },
+    ],
+    fields: [
+      { name: 'Company Size', field_key: 'company_size', field_type: 'select', options: ['1–10', '11–50', '51–200', '200+'] },
+      { name: 'Industry', field_key: 'industry', field_type: 'text' },
+      { name: 'Deal Value', field_key: 'deal_value', field_type: 'number' },
+      { name: 'Lead Source', field_key: 'lead_source', field_type: 'select', options: ['Referral', 'Cold Call', 'Website', 'Social Media', 'Event', 'Other'] },
+      { name: 'Notes', field_key: 'deal_notes', field_type: 'textarea' },
+    ],
+  },
+  {
+    id: 'freelance',
+    label: 'Freelance / Consulting',
+    description: 'Track client inquiries, proposals, and active projects with budget and timeline fields.',
+    icon: 'PenTool',
+    stages: [
+      { key: 'inquiry',     label: 'Inquiry',     color: '#64748b', is_terminal: false },
+      { key: 'discovery',   label: 'Discovery',   color: '#3b82f6', is_terminal: false },
+      { key: 'proposal',    label: 'Proposal',    color: '#06b6d4', is_terminal: false },
+      { key: 'negotiation', label: 'Negotiation', color: '#f59e0b', is_terminal: false },
+      { key: 'active',      label: 'Active',      color: '#a855f7', is_terminal: false },
+      { key: 'completed',   label: 'Completed',   color: '#22c55e', is_terminal: true },
+      { key: 'lost',        label: 'Lost',        color: '#ef4444', is_terminal: true },
+    ],
+    fields: [
+      { name: 'Project Type', field_key: 'project_type', field_type: 'select', options: ['Website', 'Design', 'Consulting', 'Development', 'Writing', 'Other'] },
+      { name: 'Budget', field_key: 'budget', field_type: 'number' },
+      { name: 'Timeline', field_key: 'timeline', field_type: 'text' },
+      { name: 'Referral Source', field_key: 'referral_source', field_type: 'text' },
+    ],
+  },
+  {
+    id: 'realestate',
+    label: 'Real Estate',
+    description: 'Manage buyer and seller leads with property details, price ranges, and showing status.',
+    icon: 'Home',
+    stages: [
+      { key: 'new',           label: 'New',           color: '#64748b', is_terminal: false },
+      { key: 'contacted',     label: 'Contacted',     color: '#3b82f6', is_terminal: false },
+      { key: 'showing',       label: 'Showing',       color: '#06b6d4', is_terminal: false },
+      { key: 'offer',         label: 'Offer',         color: '#f59e0b', is_terminal: false },
+      { key: 'under_contract',label: 'Under Contract', color: '#a855f7', is_terminal: false },
+      { key: 'closed',        label: 'Closed',        color: '#22c55e', is_terminal: true },
+      { key: 'lost',          label: 'Lost',          color: '#ef4444', is_terminal: true },
+    ],
+    fields: [
+      { name: 'Property Type', field_key: 'property_type', field_type: 'select', options: ['Single Family', 'Condo', 'Townhouse', 'Commercial', 'Land', 'Multi-Family'] },
+      { name: 'Price Range', field_key: 'price_range', field_type: 'text' },
+      { name: 'Square Footage', field_key: 'sq_footage', field_type: 'number' },
+      { name: 'Bedrooms', field_key: 'bedrooms', field_type: 'number' },
+      { name: 'Notes', field_key: 'property_notes', field_type: 'textarea' },
+    ],
+  },
+  {
+    id: 'recruiting',
+    label: 'Recruiting',
+    description: 'Track candidates through your hiring pipeline with role, salary, and experience fields.',
+    icon: 'Users',
+    stages: [
+      { key: 'sourced',   label: 'Sourced',   color: '#64748b', is_terminal: false },
+      { key: 'screened',  label: 'Screened',   color: '#3b82f6', is_terminal: false },
+      { key: 'interview', label: 'Interview',  color: '#06b6d4', is_terminal: false },
+      { key: 'offer',     label: 'Offer',      color: '#f59e0b', is_terminal: false },
+      { key: 'hired',     label: 'Hired',      color: '#22c55e', is_terminal: true },
+      { key: 'rejected',  label: 'Rejected',   color: '#ef4444', is_terminal: true },
+    ],
+    fields: [
+      { name: 'Role', field_key: 'role', field_type: 'text' },
+      { name: 'Salary Range', field_key: 'salary_range', field_type: 'text' },
+      { name: 'Experience', field_key: 'experience', field_type: 'select', options: ['Junior', 'Mid-Level', 'Senior', 'Lead', 'Executive'] },
+      { name: 'Skills', field_key: 'skills', field_type: 'textarea' },
+      { name: 'Source', field_key: 'candidate_source', field_type: 'select', options: ['LinkedIn', 'Referral', 'Job Board', 'Direct', 'Agency'] },
+    ],
+  },
+  {
+    id: 'blank',
+    label: 'Blank',
+    description: 'Start with a default pipeline and no custom fields. Configure everything yourself in Settings.',
+    icon: 'Settings',
+    stages: [
+      { key: 'new',         label: 'New',         color: '#64748b', is_terminal: false },
+      { key: 'contacted',   label: 'Contacted',   color: '#06b6d4', is_terminal: false },
+      { key: 'responded',   label: 'Responded',   color: '#a855f7', is_terminal: false },
+      { key: 'won',         label: 'Won',         color: '#22c55e', is_terminal: true },
+      { key: 'lost',        label: 'Lost',        color: '#ef4444', is_terminal: true },
+    ],
+    fields: [],
+  },
+];
