@@ -1,32 +1,36 @@
-import { useState } from 'react';
-import { Trash2, ChevronDown, X, CheckCircle } from 'lucide-react';
+import { useState, useRef, useEffect } from 'react';
+import { Trash2, ChevronDown, CheckCircle, Loader2 } from 'lucide-react';
 import { getStatuses, getStatusLabels, getStatusColors, PRIORITIES, PRIORITY_LABELS, PRIORITY_COLORS } from '../../lib/constants';
 
-function QuickStatusButton({ status, onClick, count }) {
+function QuickStatusButton({ status, onClick, disabled }) {
   const colors = getStatusColors()[status];
   const label = getStatusLabels()[status];
 
   return (
     <button
       onClick={() => onClick(status)}
+      disabled={disabled}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
         gap: 6,
         padding: '6px 12px',
         borderRadius: 6,
-        background: colors?.bg || 'var(--color-bg-elevated)',
-        color: colors?.color || 'var(--color-text-secondary)',
-        border: `1px solid ${colors?.color || 'var(--color-border-subtle)'}`,
+        background: disabled ? 'var(--color-bg-elevated)' : (colors?.bg || 'var(--color-bg-elevated)'),
+        color: disabled ? 'var(--color-text-tertiary)' : (colors?.color || 'var(--color-text-secondary)'),
+        border: `1px solid ${disabled ? 'var(--color-border-subtle)' : (colors?.color || 'var(--color-border-subtle)')}`,
         fontSize: 12,
         fontFamily: "'Geist Sans', sans-serif",
         fontWeight: 500,
-        cursor: 'pointer',
-        transition: 'transform 100ms, box-shadow 100ms',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.6 : 1,
+        transition: 'transform 100ms, box-shadow 100ms, opacity 100ms',
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.transform = 'translateY(-1px)';
-        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+        if (!disabled) {
+          e.currentTarget.style.transform = 'translateY(-1px)';
+          e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+        }
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.transform = 'translateY(0)';
@@ -38,7 +42,7 @@ function QuickStatusButton({ status, onClick, count }) {
           width: 6,
           height: 6,
           borderRadius: '50%',
-          backgroundColor: colors?.color,
+          backgroundColor: disabled ? 'var(--color-text-tertiary)' : (colors?.color),
           flexShrink: 0,
         }}
       />
@@ -47,13 +51,14 @@ function QuickStatusButton({ status, onClick, count }) {
   );
 }
 
-function QuickPriorityButton({ priority, onClick }) {
+function QuickPriorityButton({ priority, onClick, disabled }) {
   const colors = PRIORITY_COLORS[priority];
   const label = PRIORITY_LABELS[priority];
 
   return (
     <button
       onClick={() => onClick(priority)}
+      disabled={disabled}
       style={{
         display: 'inline-flex',
         alignItems: 'center',
@@ -61,18 +66,21 @@ function QuickPriorityButton({ priority, onClick }) {
         padding: '6px 12px',
         borderRadius: 6,
         background: 'var(--color-bg-elevated)',
-        color: colors?.text || 'var(--color-text-secondary)',
+        color: disabled ? 'var(--color-text-tertiary)' : (colors?.text || 'var(--color-text-secondary)'),
         border: '1px solid var(--color-border-subtle)',
         fontSize: 12,
         fontFamily: "'Geist Sans', sans-serif",
         fontWeight: 500,
-        cursor: 'pointer',
-        transition: 'transform 100ms, box-shadow 100ms, border-color 100ms',
+        cursor: disabled ? 'not-allowed' : 'pointer',
+        opacity: disabled ? 0.6 : 1,
+        transition: 'transform 100ms, box-shadow 100ms, border-color 100ms, opacity 100ms',
       }}
       onMouseEnter={(e) => {
-        e.currentTarget.style.transform = 'translateY(-1px)';
-        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
-        e.currentTarget.style.borderColor = colors?.dot || 'var(--color-border-strong)';
+        if (!disabled) {
+          e.currentTarget.style.transform = 'translateY(-1px)';
+          e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+          e.currentTarget.style.borderColor = colors?.dot || 'var(--color-border-strong)';
+        }
       }}
       onMouseLeave={(e) => {
         e.currentTarget.style.transform = 'translateY(0)';
@@ -85,7 +93,7 @@ function QuickPriorityButton({ priority, onClick }) {
           width: 5,
           height: 5,
           borderRadius: '50%',
-          backgroundColor: colors?.dot,
+          backgroundColor: disabled ? 'var(--color-text-tertiary)' : (colors?.dot),
           flexShrink: 0,
         }}
       />
@@ -94,9 +102,26 @@ function QuickPriorityButton({ priority, onClick }) {
   );
 }
 
-export default function BulkActionBar({ selectedCount, onStatusChange, onPriorityChange, onDelete }) {
+export default function BulkActionBar({ selectedCount, onStatusChange, onPriorityChange, onDelete, isLoading = false }) {
   const [showStatusDropdown, setShowStatusDropdown] = useState(false);
-  const [showPriorityDropdown, setShowPriorityDropdown] = useState(false);
+  const dropdownRef = useRef(null);
+
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setShowStatusDropdown(false);
+      }
+    }
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  useEffect(() => {
+    if (isLoading) {
+      setShowStatusDropdown(false);
+    }
+  }, [isLoading]);
 
   const isVisible = selectedCount > 0;
   const statuses = getStatuses();
@@ -105,6 +130,7 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
 
   return (
     <div
+      ref={dropdownRef}
       style={{
         position: 'absolute',
         bottom: 12,
@@ -132,17 +158,31 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
         gap: 10,
         flexShrink: 0,
       }}>
-        <div style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          width: 28,
-          height: 28,
-          borderRadius: 6,
-          background: 'var(--color-accent)',
-        }}>
-          <CheckCircle size={16} color="#06090f" />
-        </div>
+        {isLoading ? (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 28,
+            height: 28,
+            borderRadius: 6,
+            background: 'var(--color-accent-muted)',
+          }}>
+            <Loader2 size={16} style={{ color: 'var(--color-accent)', animation: 'spin 1s linear infinite' }} />
+          </div>
+        ) : (
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 28,
+            height: 28,
+            borderRadius: 6,
+            background: 'var(--color-accent)',
+          }}>
+            <CheckCircle size={16} color="#06090f" />
+          </div>
+        )}
         <span style={{
           fontSize: 13,
           fontFamily: "'Geist Sans', sans-serif",
@@ -150,7 +190,7 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
           fontWeight: 600,
           whiteSpace: 'nowrap',
         }}>
-          {selectedCount} selected
+          {isLoading ? 'Processing...' : `${selectedCount} selected`}
         </span>
       </div>
 
@@ -185,15 +225,14 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
             key={s}
             status={s}
             onClick={onStatusChange}
+            disabled={isLoading}
           />
         ))}
         {moreStatuses.length > 0 && (
           <div style={{ position: 'relative' }}>
             <button
-              onClick={() => {
-                setShowStatusDropdown(!showStatusDropdown);
-                setShowPriorityDropdown(false);
-              }}
+              onClick={() => !isLoading && setShowStatusDropdown(!showStatusDropdown)}
+              disabled={isLoading}
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
@@ -201,15 +240,19 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
                 padding: '6px 10px',
                 borderRadius: 6,
                 background: 'var(--color-bg-elevated)',
-                color: 'var(--color-text-secondary)',
-                border: '1px solid var(--color-border-subtle)',
+                color: isLoading ? 'var(--color-text-tertiary)' : 'var(--color-text-secondary)',
+                border: showStatusDropdown ? '1px solid var(--color-border-strong)' : '1px solid var(--color-border-subtle)',
                 fontSize: 12,
                 fontFamily: "'Geist Sans', sans-serif",
                 fontWeight: 500,
-                cursor: 'pointer',
+                cursor: isLoading ? 'not-allowed' : 'pointer',
+                opacity: isLoading ? 0.6 : 1,
               }}
             >
-              More <ChevronDown size={12} />
+              More <ChevronDown size={12} style={{
+                transform: showStatusDropdown ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 150ms',
+              }} />
             </button>
             {showStatusDropdown && (
               <div style={{
@@ -303,6 +346,7 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
             key={p}
             priority={p}
             onClick={onPriorityChange}
+            disabled={isLoading}
           />
         ))}
       </div>
@@ -313,6 +357,7 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
       {/* Delete button */}
       <button
         onClick={onDelete}
+        disabled={isLoading}
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -320,22 +365,25 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
           padding: '6px 14px',
           borderRadius: 6,
           background: 'transparent',
-          border: '1px solid rgba(239, 68, 68, 0.3)',
-          color: '#f87171',
+          border: isLoading ? '1px solid var(--color-border-subtle)' : '1px solid rgba(239, 68, 68, 0.3)',
+          color: isLoading ? 'var(--color-text-tertiary)' : '#f87171',
           fontSize: 12,
           fontWeight: 500,
           fontFamily: "'Geist Sans', sans-serif",
-          cursor: 'pointer',
-          transition: 'background 150ms, border-color 150ms',
+          cursor: isLoading ? 'not-allowed' : 'pointer',
+          opacity: isLoading ? 0.6 : 1,
+          transition: 'background 150ms, border-color 150ms, opacity 100ms',
           flexShrink: 0,
         }}
         onMouseEnter={(e) => {
-          e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)';
-          e.currentTarget.style.borderColor = '#ef4444';
+          if (!isLoading) {
+            e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)';
+            e.currentTarget.style.borderColor = '#ef4444';
+          }
         }}
         onMouseLeave={(e) => {
           e.currentTarget.style.background = 'none';
-          e.currentTarget.style.borderColor = 'rgba(239, 68, 68, 0.3)';
+          e.currentTarget.style.borderColor = isLoading ? 'var(--color-border-subtle)' : 'rgba(239, 68, 68, 0.3)';
         }}
       >
         <Trash2 size={14} />

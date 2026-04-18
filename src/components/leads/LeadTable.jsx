@@ -7,7 +7,7 @@ import {
   flexRender,
   createColumnHelper,
 } from '@tanstack/react-table';
-import { Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, Check, X, Filter } from 'lucide-react';
+import { Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, Check, X, Filter, Loader2 } from 'lucide-react';
 import { useLeadStore } from '../../stores/leadStore';
 import StatusBadge from '../shared/StatusBadge';
 import PriorityBadge from '../shared/PriorityBadge';
@@ -112,6 +112,7 @@ export default function LeadTable({ searchInputRef }) {
   const [rowSelection, setRowSelection] = useState({});
   const [searchLocal, setSearchLocal] = useState(filters.search);
   const [showBulkDelete, setShowBulkDelete] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -230,27 +231,60 @@ export default function LeadTable({ searchInputRef }) {
   const selectedIds = selectedRows.map(r => r.original.id);
 
   const handleBulkStatus = async (status) => {
+    if (selectedIds.length === 0 || isLoading) return;
+
     const count = selectedIds.length;
     const statusLabel = getStatusLabels()[status] || status;
-    await bulkUpdateLeads(selectedIds, { status });
-    table.resetRowSelection();
-    toast.showSuccess(`Updated ${count} lead${count > 1 ? 's' : ''} to "${statusLabel}"`);
+
+    setIsLoading(true);
+    try {
+      await bulkUpdateLeads(selectedIds, { status });
+      table.resetRowSelection();
+      toast.showSuccess(`Updated ${count} lead${count > 1 ? 's' : ''} to "${statusLabel}"`);
+    } catch (error) {
+      console.error('Failed to update status:', error);
+      toast.showError(`Failed to update status: ${error.message || 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleBulkPriority = async (priority) => {
+    if (selectedIds.length === 0 || isLoading) return;
+
     const count = selectedIds.length;
     const priorityLabel = PRIORITY_LABELS[priority] || priority;
-    await bulkUpdateLeads(selectedIds, { priority });
-    table.resetRowSelection();
-    toast.showSuccess(`Updated ${count} lead${count > 1 ? 's' : ''} to ${priorityLabel} priority`);
+
+    setIsLoading(true);
+    try {
+      await bulkUpdateLeads(selectedIds, { priority });
+      table.resetRowSelection();
+      toast.showSuccess(`Updated ${count} lead${count > 1 ? 's' : ''} to ${priorityLabel} priority`);
+    } catch (error) {
+      console.error('Failed to update priority:', error);
+      toast.showError(`Failed to update priority: ${error.message || 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleBulkDelete = async () => {
+    if (selectedIds.length === 0 || isLoading) return;
+
     const count = selectedIds.length;
-    await bulkDeleteLeads(selectedIds);
-    table.resetRowSelection();
-    setShowBulkDelete(false);
-    toast.showToast(`Deleted ${count} lead${count > 1 ? 's' : ''}`, 'delete');
+
+    setIsLoading(true);
+    try {
+      await bulkDeleteLeads(selectedIds);
+      table.resetRowSelection();
+      setShowBulkDelete(false);
+      toast.showToast(`Deleted ${count} lead${count > 1 ? 's' : ''}`, 'delete');
+    } catch (error) {
+      console.error('Failed to delete leads:', error);
+      toast.showError(`Failed to delete: ${error.message || 'Unknown error'}`);
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const activeStatusFilter = filters.status;
@@ -361,6 +395,16 @@ export default function LeadTable({ searchInputRef }) {
               </button>
             </div>
           )}
+
+          {/* Loading indicator */}
+          {isLoading && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Loader2 size={16} style={{ animation: 'spin 1s linear infinite', color: 'var(--color-accent)' }} />
+              <span style={{ fontSize: 12, color: 'var(--color-text-secondary)', fontFamily: "'Geist Sans', sans-serif" }}>
+                Processing...
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Status Filters */}
@@ -388,20 +432,23 @@ export default function LeadTable({ searchInputRef }) {
                 isActive={activeStatusFilter === 'all'}
                 onClick={() => updateFilters({ status: 'all' })}
               />
-              {getStatuses().map((s) => {
-                const isActive = activeStatusFilter === s;
-                const colors = getStatusColors()[s];
-                return (
-                  <FilterChip
-                    key={s}
-                    label={getStatusLabels()[s]}
-                    count={leadCounts[s] || 0}
-                    isActive={isActive}
-                    onClick={() => handleStatusClick(s)}
-                    colors={isActive ? colors : null}
-                  />
-                );
-              })}
+              {(() => {
+                const statuses = getStatuses();
+                return statuses.map((s) => {
+                  const isActive = activeStatusFilter === s;
+                  const colors = getStatusColors()[s];
+                  return (
+                    <FilterChip
+                      key={s}
+                      label={getStatusLabels()[s]}
+                      count={leadCounts[s] || 0}
+                      isActive={isActive}
+                      onClick={() => handleStatusClick(s)}
+                      colors={isActive ? colors : null}
+                    />
+                  );
+                });
+              })()}
             </div>
           </div>
 
@@ -438,7 +485,7 @@ export default function LeadTable({ searchInputRef }) {
                     count={priorityCounts[p] || 0}
                     isActive={isActive}
                     onClick={() => handlePriorityClick(p)}
-                    colors={isActive ? { bg: `rgba(${colors.dot}, 0.15)`, color: colors.text } : null}
+                    colors={isActive ? { bg: colors.text + '1f', color: colors.text } : null}
                   />
                 );
               })}
@@ -555,9 +602,11 @@ export default function LeadTable({ searchInputRef }) {
                       background: isSelected ? 'var(--color-accent-muted)' : undefined,
                       borderLeft: isSelected ? '2px solid var(--color-accent)' : '2px solid transparent',
                       transition: 'background-color 100ms ease',
+                      opacity: isLoading ? 0.6 : 1,
+                      pointerEvents: isLoading ? 'none' : 'auto',
                     }}
-                    onMouseEnter={(e) => { if (!isSelected) e.currentTarget.style.background = 'var(--color-bg-elevated)'; }}
-                    onMouseLeave={(e) => { if (!isSelected) e.currentTarget.style.background = ''; }}
+                    onMouseEnter={(e) => { if (!isSelected && !isLoading) e.currentTarget.style.background = 'var(--color-bg-elevated)'; }}
+                    onMouseLeave={(e) => { if (!isSelected && !isLoading) e.currentTarget.style.background = ''; }}
                   >
                     {row.getVisibleCells().map((cell) => (
                       <td
@@ -601,7 +650,7 @@ export default function LeadTable({ searchInputRef }) {
         <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <PaginationBtn
             onClick={() => table.previousPage()}
-            disabled={!table.getCanPreviousPage()}
+            disabled={!table.getCanPreviousPage() || isLoading}
           >
             <ChevronLeft size={14} />
           </PaginationBtn>
@@ -613,6 +662,7 @@ export default function LeadTable({ searchInputRef }) {
                 key={pageIdx}
                 active={pageIndex === pageIdx}
                 onClick={() => table.setPageIndex(pageIdx)}
+                disabled={isLoading}
               >
                 {pageIdx + 1}
               </PaginationBtn>
@@ -620,7 +670,7 @@ export default function LeadTable({ searchInputRef }) {
           })}
           <PaginationBtn
             onClick={() => table.nextPage()}
-            disabled={!table.getCanNextPage()}
+            disabled={!table.getCanNextPage() || isLoading}
           >
             <ChevronRight size={14} />
           </PaginationBtn>
@@ -633,16 +683,18 @@ export default function LeadTable({ searchInputRef }) {
         onStatusChange={handleBulkStatus}
         onPriorityChange={handleBulkPriority}
         onDelete={() => setShowBulkDelete(true)}
+        isLoading={isLoading}
       />
 
       <ConfirmDialog
         isOpen={showBulkDelete}
         title="Delete Selected Leads"
         message={`Are you sure you want to delete ${selectedIds.length} lead${selectedIds.length > 1 ? 's' : ''}? This will also delete all outreach events and reminders for these leads. This cannot be undone.`}
-        confirmLabel="Delete"
+        confirmLabel={isLoading ? 'Deleting...' : 'Delete'}
         destructive
         onConfirm={handleBulkDelete}
         onCancel={() => setShowBulkDelete(false)}
+        isLoading={isLoading}
       />
     </div>
   );
