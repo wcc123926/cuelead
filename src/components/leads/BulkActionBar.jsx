@@ -1,29 +1,107 @@
 import { useState } from 'react';
-import { Trash2 } from 'lucide-react';
-import { getStatuses, getStatusLabels, PRIORITIES, PRIORITY_LABELS } from '../../lib/constants';
+import { Trash2, ChevronDown, X, CheckCircle } from 'lucide-react';
+import { getStatuses, getStatusLabels, getStatusColors, PRIORITIES, PRIORITY_LABELS, PRIORITY_COLORS } from '../../lib/constants';
 
-const selectStyles = {
-  background: 'var(--color-bg-base)',
-  border: '1px solid var(--color-border-subtle)',
-  borderRadius: 6,
-  padding: '6px 10px',
-  fontSize: 12,
-  fontFamily: "'Geist Sans', sans-serif",
-  color: 'var(--color-text-primary)',
-  cursor: 'pointer',
-  outline: 'none',
-  appearance: 'none',
-  backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' fill='%238494a7' viewBox='0 0 16 16'%3E%3Cpath d='M8 11L3 6h10z'/%3E%3C/svg%3E")`,
-  backgroundRepeat: 'no-repeat',
-  backgroundPosition: 'right 8px center',
-  paddingRight: 24,
-};
+function QuickStatusButton({ status, onClick, count }) {
+  const colors = getStatusColors()[status];
+  const label = getStatusLabels()[status];
+
+  return (
+    <button
+      onClick={() => onClick(status)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 6,
+        padding: '6px 12px',
+        borderRadius: 6,
+        background: colors?.bg || 'var(--color-bg-elevated)',
+        color: colors?.color || 'var(--color-text-secondary)',
+        border: `1px solid ${colors?.color || 'var(--color-border-subtle)'}`,
+        fontSize: 12,
+        fontFamily: "'Geist Sans', sans-serif",
+        fontWeight: 500,
+        cursor: 'pointer',
+        transition: 'transform 100ms, box-shadow 100ms',
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-1px)';
+        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = 'none';
+      }}
+    >
+      <span
+        style={{
+          width: 6,
+          height: 6,
+          borderRadius: '50%',
+          backgroundColor: colors?.color,
+          flexShrink: 0,
+        }}
+      />
+      {label}
+    </button>
+  );
+}
+
+function QuickPriorityButton({ priority, onClick }) {
+  const colors = PRIORITY_COLORS[priority];
+  const label = PRIORITY_LABELS[priority];
+
+  return (
+    <button
+      onClick={() => onClick(priority)}
+      style={{
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: 5,
+        padding: '6px 12px',
+        borderRadius: 6,
+        background: 'var(--color-bg-elevated)',
+        color: colors?.text || 'var(--color-text-secondary)',
+        border: '1px solid var(--color-border-subtle)',
+        fontSize: 12,
+        fontFamily: "'Geist Sans', sans-serif",
+        fontWeight: 500,
+        cursor: 'pointer',
+        transition: 'transform 100ms, box-shadow 100ms, border-color 100ms',
+      }}
+      onMouseEnter={(e) => {
+        e.currentTarget.style.transform = 'translateY(-1px)';
+        e.currentTarget.style.boxShadow = '0 2px 8px rgba(0,0,0,0.2)';
+        e.currentTarget.style.borderColor = colors?.dot || 'var(--color-border-strong)';
+      }}
+      onMouseLeave={(e) => {
+        e.currentTarget.style.transform = 'translateY(0)';
+        e.currentTarget.style.boxShadow = 'none';
+        e.currentTarget.style.borderColor = 'var(--color-border-subtle)';
+      }}
+    >
+      <span
+        style={{
+          width: 5,
+          height: 5,
+          borderRadius: '50%',
+          backgroundColor: colors?.dot,
+          flexShrink: 0,
+        }}
+      />
+      {label}
+    </button>
+  );
+}
 
 export default function BulkActionBar({ selectedCount, onStatusChange, onPriorityChange, onDelete }) {
-  const [statusKey, setStatusKey] = useState(0);
-  const [priorityKey, setPriorityKey] = useState(0);
+  const [showStatusDropdown, setShowStatusDropdown] = useState(false);
+  const [showPriorityDropdown, setShowPriorityDropdown] = useState(false);
 
   const isVisible = selectedCount > 0;
+  const statuses = getStatuses();
+  const quickStatuses = statuses.slice(0, 3);
+  const moreStatuses = statuses.slice(3);
 
   return (
     <div
@@ -33,81 +111,223 @@ export default function BulkActionBar({ selectedCount, onStatusChange, onPriorit
         left: 16,
         right: 16,
         background: 'var(--color-bg-overlay)',
-        borderRadius: 8,
-        padding: '10px 16px',
-        boxShadow: '0 -4px 16px rgba(0, 0, 0, 0.3)',
+        borderRadius: 10,
+        padding: '12px 16px',
+        boxShadow: '0 -4px 24px rgba(0, 0, 0, 0.35)',
         display: 'flex',
         alignItems: 'center',
-        gap: 12,
+        gap: 16,
         zIndex: 10,
-        transform: isVisible ? 'translateY(0)' : 'translateY(16px)',
+        transform: isVisible ? 'translateY(0)' : 'translateY(20px)',
         opacity: isVisible ? 1 : 0,
         pointerEvents: isVisible ? 'auto' : 'none',
         transition: 'transform 200ms ease-out, opacity 200ms ease-out',
+        flexWrap: 'wrap',
       }}
     >
-      {/* Count */}
-      <span style={{
-        fontSize: 13,
-        fontFamily: "'Geist Sans', sans-serif",
-        color: 'var(--color-text-primary)',
-        fontWeight: 500,
-        whiteSpace: 'nowrap',
+      {/* Selection info */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 10,
+        flexShrink: 0,
       }}>
-        {selectedCount} selected
-      </span>
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          width: 28,
+          height: 28,
+          borderRadius: 6,
+          background: 'var(--color-accent)',
+        }}>
+          <CheckCircle size={16} color="#06090f" />
+        </div>
+        <span style={{
+          fontSize: 13,
+          fontFamily: "'Geist Sans', sans-serif",
+          color: 'var(--color-text-primary)',
+          fontWeight: 600,
+          whiteSpace: 'nowrap',
+        }}>
+          {selectedCount} selected
+        </span>
+      </div>
 
-      <div style={{ flex: 1 }} />
+      {/* Divider */}
+      <div style={{
+        width: 1,
+        height: 28,
+        background: 'var(--color-border-subtle)',
+        flexShrink: 0,
+      }} />
 
-      {/* Status dropdown */}
-      <select
-        key={`status-${statusKey}`}
-        defaultValue=""
-        onChange={(e) => {
-          onStatusChange(e.target.value);
-          setStatusKey(k => k + 1);
-        }}
-        style={selectStyles}
-      >
-        <option value="" disabled>Status...</option>
-        {getStatuses().map(s => (
-          <option key={s} value={s}>{getStatusLabels()[s]}</option>
+      {/* Status actions */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        position: 'relative',
+      }}>
+        <span style={{
+          fontSize: 11,
+          fontFamily: "'Geist Sans', sans-serif",
+          color: 'var(--color-text-tertiary)',
+          fontWeight: 500,
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          marginRight: 2,
+        }}>
+          Status:
+        </span>
+        {quickStatuses.map((s) => (
+          <QuickStatusButton
+            key={s}
+            status={s}
+            onClick={onStatusChange}
+          />
         ))}
-      </select>
+        {moreStatuses.length > 0 && (
+          <div style={{ position: 'relative' }}>
+            <button
+              onClick={() => {
+                setShowStatusDropdown(!showStatusDropdown);
+                setShowPriorityDropdown(false);
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '6px 10px',
+                borderRadius: 6,
+                background: 'var(--color-bg-elevated)',
+                color: 'var(--color-text-secondary)',
+                border: '1px solid var(--color-border-subtle)',
+                fontSize: 12,
+                fontFamily: "'Geist Sans', sans-serif",
+                fontWeight: 500,
+                cursor: 'pointer',
+              }}
+            >
+              More <ChevronDown size={12} />
+            </button>
+            {showStatusDropdown && (
+              <div style={{
+                position: 'absolute',
+                bottom: '100%',
+                right: 0,
+                marginBottom: 8,
+                background: 'var(--color-bg-elevated)',
+                borderRadius: 8,
+                boxShadow: '0 -4px 20px rgba(0, 0, 0, 0.3)',
+                border: '1px solid var(--color-border-subtle)',
+                overflow: 'hidden',
+                minWidth: 140,
+                zIndex: 20,
+              }}>
+                {moreStatuses.map((s) => {
+                  const colors = getStatusColors()[s];
+                  return (
+                    <button
+                      key={s}
+                      onClick={() => {
+                        onStatusChange(s);
+                        setShowStatusDropdown(false);
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        width: '100%',
+                        padding: '10px 14px',
+                        background: 'transparent',
+                        border: 'none',
+                        color: colors?.color || 'var(--color-text-secondary)',
+                        fontSize: 12,
+                        fontFamily: "'Geist Sans', sans-serif",
+                        fontWeight: 500,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        transition: 'background 100ms',
+                      }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = 'var(--color-bg-surface)'; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; }}
+                    >
+                      <span
+                        style={{
+                          width: 6,
+                          height: 6,
+                          borderRadius: '50%',
+                          backgroundColor: colors?.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      {getStatusLabels()[s]}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
-      {/* Priority dropdown */}
-      <select
-        key={`priority-${priorityKey}`}
-        defaultValue=""
-        onChange={(e) => {
-          onPriorityChange(e.target.value);
-          setPriorityKey(k => k + 1);
-        }}
-        style={selectStyles}
-      >
-        <option value="" disabled>Priority...</option>
-        {PRIORITIES.map(p => (
-          <option key={p} value={p}>{PRIORITY_LABELS[p]}</option>
+      {/* Divider */}
+      <div style={{
+        width: 1,
+        height: 28,
+        background: 'var(--color-border-subtle)',
+        flexShrink: 0,
+      }} />
+
+      {/* Priority actions */}
+      <div style={{
+        display: 'flex',
+        alignItems: 'center',
+        gap: 6,
+        position: 'relative',
+      }}>
+        <span style={{
+          fontSize: 11,
+          fontFamily: "'Geist Sans', sans-serif",
+          color: 'var(--color-text-tertiary)',
+          fontWeight: 500,
+          textTransform: 'uppercase',
+          letterSpacing: '0.5px',
+          marginRight: 2,
+        }}>
+          Priority:
+        </span>
+        {PRIORITIES.map((p) => (
+          <QuickPriorityButton
+            key={p}
+            priority={p}
+            onClick={onPriorityChange}
+          />
         ))}
-      </select>
+      </div>
+
+      {/* Spacer */}
+      <div style={{ flex: 1, minWidth: 20 }} />
 
       {/* Delete button */}
       <button
         onClick={onDelete}
         style={{
-          background: 'none',
-          border: '1px solid rgba(239, 68, 68, 0.3)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 6,
+          padding: '6px 14px',
           borderRadius: 6,
-          padding: '6px 12px',
+          background: 'transparent',
+          border: '1px solid rgba(239, 68, 68, 0.3)',
           color: '#f87171',
           fontSize: 12,
           fontWeight: 500,
           fontFamily: "'Geist Sans', sans-serif",
           cursor: 'pointer',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 6,
           transition: 'background 150ms, border-color 150ms',
+          flexShrink: 0,
         }}
         onMouseEnter={(e) => {
           e.currentTarget.style.background = 'rgba(239, 68, 68, 0.1)';

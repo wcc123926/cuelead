@@ -7,19 +7,19 @@ import {
   flexRender,
   createColumnHelper,
 } from '@tanstack/react-table';
-import { Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, Check } from 'lucide-react';
+import { Search, ChevronUp, ChevronDown, ChevronsUpDown, ChevronLeft, ChevronRight, Check, X, Filter } from 'lucide-react';
 import { useLeadStore } from '../../stores/leadStore';
 import StatusBadge from '../shared/StatusBadge';
 import PriorityBadge from '../shared/PriorityBadge';
 import { relativeTime, formatReminderDate } from '../../lib/utils';
-import { getStatuses, getStatusLabels, getStatusColors } from '../../lib/constants';
+import { getStatuses, getStatusLabels, getStatusColors, PRIORITIES, PRIORITY_LABELS, PRIORITY_COLORS } from '../../lib/constants';
 import BulkActionBar from './BulkActionBar';
 import ConfirmDialog from '../shared/ConfirmDialog';
+import { useToast } from '../shared/Toast';
 
 const PAGE_SIZE = 50;
 const columnHelper = createColumnHelper();
 
-// Custom checkbox component
 function Checkbox({ checked, indeterminate, onChange }) {
   return (
     <label
@@ -46,14 +46,73 @@ function Checkbox({ checked, indeterminate, onChange }) {
   );
 }
 
+function FilterChip({ label, count, isActive, onClick, colors }) {
+  const baseStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    padding: '5px 12px',
+    borderRadius: 20,
+    fontSize: 12,
+    fontFamily: "'Geist Sans', sans-serif",
+    fontWeight: 500,
+    cursor: 'pointer',
+    border: 'none',
+    transition: 'background 100ms, color 100ms, border 100ms',
+  };
+
+  if (isActive && colors) {
+    return (
+      <button onClick={onClick} style={{
+        ...baseStyle,
+        background: colors.bg,
+        color: colors.color,
+        border: `1px solid ${colors.color}`,
+      }}>
+        {label}
+        <span style={{
+          background: 'rgba(255,255,255,0.15)',
+          padding: '0 6px',
+          borderRadius: 10,
+          fontSize: 11,
+        }}>{count}</span>
+      </button>
+    );
+  }
+
+  return (
+    <button onClick={onClick} style={{
+      ...baseStyle,
+      background: isActive ? 'var(--color-accent-muted)' : 'var(--color-bg-elevated)',
+      color: isActive ? 'var(--color-accent)' : 'var(--color-text-secondary)',
+      border: isActive ? '1px solid var(--color-accent)' : '1px solid var(--color-border-subtle)',
+    }}>
+      {label}
+      {count !== undefined && (
+        <span style={{
+          background: isActive ? 'rgba(139, 92, 246, 0.2)' : 'var(--color-bg-surface)',
+          padding: '0 6px',
+          borderRadius: 10,
+          fontSize: 11,
+        }}>{count}</span>
+      )}
+    </button>
+  );
+}
+
 export default function LeadTable({ searchInputRef }) {
-  const { leads, filters, leadCounts, updateFilters, clearFilters, selectLead, selectedLeadId, bulkUpdateLeads, bulkDeleteLeads } = useLeadStore();
+  const {
+    leads, filters, leadCounts, priorityCounts,
+    updateFilters, clearFilters, selectLead, selectedLeadId,
+    bulkUpdateLeads, bulkDeleteLeads
+  } = useLeadStore();
+  const toast = useToast();
+
   const [sorting, setSorting] = useState([]);
   const [rowSelection, setRowSelection] = useState({});
   const [searchLocal, setSearchLocal] = useState(filters.search);
   const [showBulkDelete, setShowBulkDelete] = useState(false);
 
-  // Debounced search
   useEffect(() => {
     const t = setTimeout(() => {
       if (searchLocal !== filters.search) {
@@ -63,7 +122,6 @@ export default function LeadTable({ searchInputRef }) {
     return () => clearTimeout(t);
   }, [searchLocal]);
 
-  // Sync local search if store changes externally
   useEffect(() => {
     setSearchLocal(filters.search);
   }, [filters.search]);
@@ -172,23 +230,40 @@ export default function LeadTable({ searchInputRef }) {
   const selectedIds = selectedRows.map(r => r.original.id);
 
   const handleBulkStatus = async (status) => {
+    const count = selectedIds.length;
+    const statusLabel = getStatusLabels()[status] || status;
     await bulkUpdateLeads(selectedIds, { status });
     table.resetRowSelection();
+    toast.showSuccess(`Updated ${count} lead${count > 1 ? 's' : ''} to "${statusLabel}"`);
   };
 
   const handleBulkPriority = async (priority) => {
+    const count = selectedIds.length;
+    const priorityLabel = PRIORITY_LABELS[priority] || priority;
     await bulkUpdateLeads(selectedIds, { priority });
     table.resetRowSelection();
+    toast.showSuccess(`Updated ${count} lead${count > 1 ? 's' : ''} to ${priorityLabel} priority`);
   };
 
   const handleBulkDelete = async () => {
+    const count = selectedIds.length;
     await bulkDeleteLeads(selectedIds);
     table.resetRowSelection();
     setShowBulkDelete(false);
+    toast.showToast(`Deleted ${count} lead${count > 1 ? 's' : ''}`, 'delete');
   };
 
   const activeStatusFilter = filters.status;
+  const activePriorityFilter = filters.priority;
   const hasFilters = filters.status !== 'all' || filters.priority !== 'all' || filters.search !== '';
+
+  const handleStatusClick = (status) => {
+    updateFilters({ status: activeStatusFilter === status ? 'all' : status });
+  };
+
+  const handlePriorityClick = (priority) => {
+    updateFilters({ priority: activePriorityFilter === priority ? 'all' : priority });
+  };
 
   const { pageIndex, pageSize } = table.getState().pagination;
   const totalRows = table.getFilteredRowModel().rows.length;
@@ -197,10 +272,11 @@ export default function LeadTable({ searchInputRef }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', height: '100%', overflow: 'hidden' }}>
-      {/* Zone 1: Module Header */}
-      <div style={{ flexShrink: 0 }}>
-        {/* Search */}
-        <div style={{ padding: 16 }}>
+      {/* Filter Bar */}
+      <div style={{ flexShrink: 0, borderBottom: '1px solid var(--color-border-subtle)' }}>
+        {/* Search Row */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px' }}>
+          {/* Search Input */}
           <div
             style={{
               width: 280,
@@ -211,13 +287,14 @@ export default function LeadTable({ searchInputRef }) {
               border: `1px solid ${searchFocused ? 'var(--color-border-strong)' : 'var(--color-border-subtle)'}`,
               borderRadius: 8,
               transition: 'border-color 150ms',
+              flexShrink: 0,
             }}
           >
             <Search size={16} style={{ color: 'var(--color-text-tertiary)', flexShrink: 0 }} />
             <input
               ref={searchInputRef}
               type="text"
-              placeholder="Search leads..."
+              placeholder="Search by business, contact, location..."
               value={searchLocal}
               onChange={(e) => setSearchLocal(e.target.value)}
               onFocus={() => setSearchFocused(true)}
@@ -233,63 +310,146 @@ export default function LeadTable({ searchInputRef }) {
                 outline: 'none',
               }}
             />
-          </div>
-        </div>
-
-        {/* Pipeline chips */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, padding: '0 16px 12px' }}>
-          {/* All chip */}
-          <button
-            onClick={() => updateFilters({ status: activeStatusFilter === 'all' ? 'all' : 'all' })}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 6,
-              fontSize: 11,
-              fontFamily: "'Geist Sans', sans-serif",
-              fontWeight: 500,
-              cursor: 'pointer',
-              border: 'none',
-              background: activeStatusFilter === 'all' ? 'var(--color-accent-muted)' : 'var(--color-bg-elevated)',
-              color: activeStatusFilter === 'all' ? 'var(--color-accent)' : 'var(--color-text-secondary)',
-              transition: 'background 100ms, color 100ms',
-            }}
-          >
-            All ({leadCounts.total || 0})
-          </button>
-          {getStatuses().map((s) => {
-            const isActive = activeStatusFilter === s;
-            const colors = getStatusColors()[s];
-            return (
+            {searchLocal && (
               <button
-                key={s}
-                onClick={() => updateFilters({ status: isActive ? 'all' : s })}
+                onClick={() => { setSearchLocal(''); updateFilters({ search: '' }); }}
                 style={{
-                  padding: '4px 10px',
-                  borderRadius: 6,
-                  fontSize: 11,
-                  fontFamily: "'Geist Sans', sans-serif",
-                  fontWeight: 500,
-                  cursor: 'pointer',
+                  background: 'none',
                   border: 'none',
-                  background: isActive ? colors?.bg : 'var(--color-bg-elevated)',
-                  color: isActive ? colors?.color : 'var(--color-text-secondary)',
-                  transition: 'background 100ms, color 100ms',
+                  cursor: 'pointer',
+                  padding: 2,
+                  display: 'flex',
+                  alignItems: 'center',
+                  color: 'var(--color-text-tertiary)',
                 }}
               >
-                {getStatusLabels()[s]} ({leadCounts[s] || 0})
+                <X size={14} />
               </button>
-            );
-          })}
+            )}
+          </div>
+
+          {/* Filter indicator + Clear */}
+          {hasFilters && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 4,
+                padding: '4px 10px',
+                background: 'var(--color-accent-muted)',
+                borderRadius: 6,
+                fontSize: 12,
+                fontFamily: "'Geist Sans', sans-serif",
+                color: 'var(--color-accent)',
+              }}>
+                <Filter size={14} />
+                Filters active
+              </span>
+              <button
+                onClick={clearFilters}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--color-text-secondary)',
+                  fontSize: 12,
+                  fontFamily: "'Geist Sans', sans-serif",
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+              >
+                Clear all
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Divider */}
-        <div style={{ borderTop: '1px solid var(--color-border-subtle)' }} />
+        {/* Status Filters */}
+        <div style={{ padding: '0 16px 8px' }}>
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            marginBottom: 6,
+          }}>
+            <span style={{
+              fontSize: 10,
+              fontWeight: 600,
+              fontFamily: "'Geist Sans', sans-serif",
+              textTransform: 'uppercase',
+              letterSpacing: '0.5px',
+              color: 'var(--color-text-tertiary)',
+              flexShrink: 0,
+              width: 50,
+            }}>Status</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, flex: 1 }}>
+              <FilterChip
+                label="All"
+                count={leadCounts.total || 0}
+                isActive={activeStatusFilter === 'all'}
+                onClick={() => updateFilters({ status: 'all' })}
+              />
+              {getStatuses().map((s) => {
+                const isActive = activeStatusFilter === s;
+                const colors = getStatusColors()[s];
+                return (
+                  <FilterChip
+                    key={s}
+                    label={getStatusLabels()[s]}
+                    count={leadCounts[s] || 0}
+                    isActive={isActive}
+                    onClick={() => handleStatusClick(s)}
+                    colors={isActive ? colors : null}
+                  />
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Priority Filters */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+          }}>
+            <span style={{
+              fontSize: 10,
+              fontWeight: 600,
+              fontFamily: "'Geist Sans', sans-serif",
+              textTransform: 'uppercase',
+              letterSpacing: '0.5px',
+              color: 'var(--color-text-tertiary)',
+              flexShrink: 0,
+              width: 50,
+            }}>Priority</span>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, flex: 1 }}>
+              <FilterChip
+                label="All"
+                count={leadCounts.total || 0}
+                isActive={activePriorityFilter === 'all'}
+                onClick={() => updateFilters({ priority: 'all' })}
+              />
+              {PRIORITIES.map((p) => {
+                const isActive = activePriorityFilter === p;
+                const colors = PRIORITY_COLORS[p];
+                return (
+                  <FilterChip
+                    key={p}
+                    label={PRIORITY_LABELS[p]}
+                    count={priorityCounts[p] || 0}
+                    isActive={isActive}
+                    onClick={() => handlePriorityClick(p)}
+                    colors={isActive ? { bg: `rgba(${colors.dot}, 0.15)`, color: colors.text } : null}
+                  />
+                );
+              })}
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Zone 2: Table */}
+      {/* Table */}
       <div style={{ flex: 1, overflowY: 'auto', minHeight: 0 }}>
         {leads.length === 0 ? (
-          /* Empty state */
           <div style={{
             display: 'flex', flexDirection: 'column', alignItems: 'center',
             justifyContent: 'center', padding: 60, gap: 8,
@@ -423,7 +583,7 @@ export default function LeadTable({ searchInputRef }) {
         )}
       </div>
 
-      {/* Zone 3: Pagination */}
+      {/* Pagination */}
       <div
         style={{
           flexShrink: 0,
@@ -445,15 +605,19 @@ export default function LeadTable({ searchInputRef }) {
           >
             <ChevronLeft size={14} />
           </PaginationBtn>
-          {Array.from({ length: table.getPageCount() }, (_, i) => (
-            <PaginationBtn
-              key={i}
-              active={pageIndex === i}
-              onClick={() => table.setPageIndex(i)}
-            >
-              {i + 1}
-            </PaginationBtn>
-          ))}
+          {Array.from({ length: Math.min(table.getPageCount(), 5) }, (_, i) => {
+            const pageIdx = pageIndex < 3 ? i : pageIndex - 2 + i;
+            if (pageIdx >= table.getPageCount()) return null;
+            return (
+              <PaginationBtn
+                key={pageIdx}
+                active={pageIndex === pageIdx}
+                onClick={() => table.setPageIndex(pageIdx)}
+              >
+                {pageIdx + 1}
+              </PaginationBtn>
+            );
+          })}
           <PaginationBtn
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}

@@ -4,6 +4,7 @@ import { getDb } from './db/adapter';
 import { getSetting } from './db/queries';
 import AppShell from './components/layout/AppShell';
 import OnboardingModal from './components/onboarding/OnboardingModal';
+import { ToastProvider } from './components/shared/Toast';
 
 function App() {
   const [ready, setReady] = useState(false);
@@ -69,7 +70,11 @@ function App() {
     );
   }
 
-  return <AppShell />;
+  return (
+    <ToastProvider>
+      <AppShell />
+    </ToastProvider>
+  );
 }
 
 export default App;
